@@ -926,3 +926,31 @@ footer {
     display: none;
   }
 }
+
+dialog[aria-labelledby="removal-question"] {
+  width: min(25rem, 90vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.3rem;
+  border: 1px solid #8797a4;
+  border-radius: 14px;
+  background: #fff;
+  color: #162639;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+dialog[aria-labelledby="removal-question"]::backdrop { background: #10182899; }
+#removal-question { color: inherit; margin: 0 0 1rem; font-size: 1rem; }
+#removal-question ~ button {
+  display: inline-block;
+  width: auto;
+  min-height: 44px;
+  padding: .5rem .9rem;
+  border: 1px solid #718098;
+  border-radius: 8px;
+  background: #fff;
+  color: #162639;
+  cursor: pointer;
+}
+#removal-question ~ button:last-child { margin-left: .75rem; background: #a52029; color: white; border-color: #a52029; }
+#removal-question ~ button:focus-visible { outline: 3px solid #1971c2; outline-offset: 3px; }

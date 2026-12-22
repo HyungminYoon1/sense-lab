@@ -71,7 +71,8 @@ test("test-double: real UI rejects held/mixed/repeated input, aggregates once, c
     ids.get("reaction-zone").append(ids.get(id));
   const document = new Element(), window = new Element();
   const storage = new Map();
-  window.localStorage = {
+  window.confirm = () => true;
+window.localStorage = {
     getItem: (key) => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
     removeItem: (key) => storage.delete(key),

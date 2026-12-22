@@ -4,8 +4,34 @@ import { MODES, RECORD_KEY, validateRecord, isComplete } from "./record-model.js
 import { createCompletionStore, COMPLETION_KEY } from "./completion.js";
 import { memoryProfile } from "./challenges.js";
 
+function confirmRemoval(message, remove) {
+  if (!window.HTMLDialogElement?.prototype.showModal) {
+    if (window.confirm(message)) remove();
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-labelledby", "removal-question");
+  const question = document.createElement("p");
+  question.id = "removal-question";
+  question.textContent = message;
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "취소";
+  cancel.autofocus = true;
+  cancel.onclick = () => dialog.close();
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.textContent = "전체 삭제";
+  accept.onclick = () => { dialog.close(); remove(); };
+  dialog.append(question, cancel, accept);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
+
 export function setupHistory(provider=()=>window.localStorage) {
-  const store=createRecordStore(provider), completion=createCompletionStore(provider), pending=new Map();
+  const store=createRecordStore(provider), completion=createCompletionStore(provider), pending=new Map(), displayed=new Map();
   const $=id=>document.getElementById(id);
   const labels={color:"색감",reaction:"반응",hearing:"고주파 청취",pitch:"음높이",memory:"순서 기억",temporal:"시간 순서"};
   const notice=message=>{$("history-status").textContent=message;};
@@ -31,11 +57,23 @@ export function setupHistory(provider=()=>window.localStorage) {
   }
   function renderCompletion() {
     const state=completion.read();
+    $("completion-clear").disabled=state.ok&&!Object.keys(state.value.tests).length;
     $("completion-status").textContent=state.ok?`${Object.keys(state.value.tests).length}/6종 체험 완료`:"완료 표시를 읽을 수 없습니다. 저장 공간 설정을 확인하거나 완료 표시를 초기화하세요.";
+  }
+  function savedCount(data) {
+    return MODES.reduce((n,k)=>n+(data.legacy.runs[k]?.length||0)+data.records.runs[k].length,0);
   }
   function render() {
     const data=store.read();
+    $("history-clear-all").disabled=data.ok&&data.legacyOk&&!savedCount(data);
     for(const kind of MODES) {
+      const previous=displayed.get(kind);
+      if(data.ok && previous && !data.records.runs[kind].some(run=>run.id===previous.id)) {
+        displayed.delete(kind);
+        pending.set(kind,previous);
+        $(kind+"-save").disabled=false;
+        $(kind+"-save-status").textContent="저장 목록에서 삭제했습니다. 이 결과를 다시 저장할 수 있습니다.";
+      }
       const rows=[...(data.legacy.runs[kind]||[]).map(run=>({run,legacy:true})),...data.records.runs[kind].map(run=>({run,legacy:false}))];
       rows.sort((a,b)=>b.run.completedAt.localeCompare(a.run.completedAt));
       $(kind+"-trend").textContent=rows.length?`${rows.length}개 저장 기록 · 같은 난이도와 기기에서 비교하세요.`:"저장한 결과가 없습니다. 테스트를 마친 뒤 원하는 결과만 저장할 수 있습니다.";
@@ -62,27 +100,38 @@ export function setupHistory(provider=()=>window.localStorage) {
     const run=pending.get(kind); if(!run) return;
     const result=store.add(kind,run);
     if(!result.ok) {$(kind+"-save-status").textContent="저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도하세요.";return;}
+    displayed.set(kind,run);
     pending.delete(kind); $(kind+"-save").disabled=true; $(kind+"-save-status").textContent="이 브라우저에 저장했습니다."; render();
   });
   const initial=store.read(), imported=completion.bootstrap(initial);
   render();
   if(!imported.ok || imported.synced===false) notice("완료 표시를 갱신하지 못했습니다. 테스트와 상세 기록 저장은 따로 사용할 수 있습니다.");
   $("history-clear-all").addEventListener("click",()=>{
-    const result=store.clear(); render();
-    notice(result.ok?"저장 기록을 삭제했습니다. 체험 완료 표시는 유지됩니다.":"일부 기록을 삭제하지 못했습니다. 다시 시도하세요.");
+    const snapshot=store.read();
+    const label=snapshot.ok&&snapshot.legacyOk?`상세 기록 ${savedCount(snapshot)}개`:"읽을 수 없는 기록을 포함한 상세 기록";
+    confirmRemoval(label+"를 모두 지울까요? 체험 완료 표시는 유지됩니다.",()=>{
+      if(JSON.stringify(snapshot)!==JSON.stringify(store.read())){render();notice("기록이 바뀌어 삭제를 취소했습니다.");return;}
+      const result=store.clear(); render();
+      notice(result.ok?"저장 기록을 삭제했습니다. 체험 완료 표시는 유지됩니다.":"일부 기록을 삭제하지 못했습니다. 다시 시도하세요.");
+    });
   });
   $("completion-clear").addEventListener("click",()=>{
-    const result=completion.clear(); renderCompletion();
-    notice(!result.ok?"완료 표시를 초기화하지 못했습니다.":result.synced?"완료 표시를 초기화했습니다. 저장 기록은 유지됩니다.":"완료 표시를 초기화했지만 WEB LAB 요약 갱신은 실패했습니다. 다시 시도하세요.");
+    const snapshot=completion.read();
+    const label=snapshot.ok?`체험 완료 표시 ${Object.keys(snapshot.value.tests).length}개`:"읽을 수 없는 완료 표시";
+    confirmRemoval(label+"를 초기화할까요? 상세 기록은 유지됩니다.",()=>{
+      if(JSON.stringify(snapshot)!==JSON.stringify(completion.read())){renderCompletion();notice("표시가 바뀌어 삭제를 취소했습니다.");return;}
+      const result=completion.clear(); renderCompletion();
+      notice(!result.ok?"완료 표시를 초기화하지 못했습니다.":result.synced?"완료 표시를 초기화했습니다. 저장 기록은 유지됩니다.":"완료 표시를 초기화했지만 WEB LAB 요약 갱신은 실패했습니다. 다시 시도하세요.");
+    });
   });
   window.addEventListener("storage",event=>{if([HISTORY_KEY,RECORD_KEY,COMPLETION_KEY,null].includes(event.key)) render();});
   return {
-    reset(kind) {pending.delete(kind); $(kind+"-save").hidden=true; $(kind+"-save").disabled=false; $(kind+"-save-status").textContent="";},
+    reset(kind) {displayed.delete(kind); pending.delete(kind); $(kind+"-save").hidden=true; $(kind+"-save").disabled=false; $(kind+"-save-status").textContent="";},
     offer(kind,rounds,options={}) {
       try {
         const run={id:crypto.randomUUID(),completedAt:new Date().toISOString(),mode:options.mode||"standard",rounds:rounds.map(r=>({...r}))};
         if(kind==="memory") run.pace=options.pace;
-        validateRecord(kind,run); pending.set(kind,run);
+        validateRecord(kind,run); displayed.delete(kind); pending.set(kind,run);
         $(kind+"-save").hidden=false; $(kind+"-save").disabled=false;
         $(kind+"-save-status").textContent="상세 결과는 아직 저장하지 않았습니다.";
         if(isComplete(kind,run)) {

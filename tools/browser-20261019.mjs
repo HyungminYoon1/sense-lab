@@ -113,8 +113,8 @@ try {
   check((await gallery.locator("#dialog-session").textContent()).includes("6/6종 체험 완료"),"separate gallery tab reads six-kind summary");
   await gallery.screenshot({path:out+"/gallery.png"});await gallery.close();await page.bringToFront();
   await page.reload();check(await page.evaluate(before=>localStorage.getItem("sense-lab-records-v2")===before,raw),"saved results survive reload byte-for-byte");
-  await click("history-clear-all");check((await page.locator("#completion-status").textContent())==="6/6종 체험 완료","detailed deletion preserves completion");
-  await click("completion-clear");await page.reload();check((await page.locator("#completion-status").textContent())==="0/6종 체험 완료","completion reset survives reload");
+  await click("history-clear-all"); await page.locator("dialog[open] button").last().click();check((await page.locator("#completion-status").textContent())==="6/6종 체험 완료","detailed deletion preserves completion");
+  await click("completion-clear"); await page.locator("dialog[open] button").last().click();await page.reload();check((await page.locator("#completion-status").textContent())==="0/6종 체험 완료","completion reset survives reload");
 
   for(const width of [1440,390,320]) {
     await page.setViewportSize({width,height:1100});
@@ -137,7 +137,7 @@ try {
     if(type==="legacy"){
       check(await p.evaluate(old=>localStorage.getItem("sense-lab-history-v1")===old,legacy),"FIXTURE old bytes unchanged on open");
       check((await p.locator("#completion-status").textContent())==="1/6종 체험 완료","FIXTURE legacy achievement imported only");
-      await p.locator("#completion-clear").tap();await p.reload();
+      await p.locator("#completion-clear").tap(); await p.locator("dialog[open] button").last().click();await p.reload();
       check((await p.locator("#completion-status").textContent())==="0/6종 체험 완료","FIXTURE reset not resurrected by old records");
       check(await p.evaluate(old=>localStorage.getItem("sense-lab-history-v1")===old,legacy),"FIXTURE reset preserves old bytes");
     } else {
