@@ -245,9 +245,12 @@ h2 {
   flex: 1;
 }
 .color-grid {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(var(--columns, 4), 1fr);
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
   padding: 24px;
   aspect-ratio: 2;
   min-height: max(275px, calc(var(--columns, 4) * 52px + 40px));
@@ -843,8 +846,9 @@ footer {
     gap: 18px;
   }
   .color-grid {
-    aspect-ratio: 1.16;
-    padding: 16px;
+    aspect-ratio: auto;
+    padding: clamp(6px, calc(12vw - 32px), 16px);
+    gap: clamp(3px, calc(4vw - 10px), 6px);
     min-height: max(260px, calc(var(--columns, 4) * 50px + 26px));
   }
   .memory-grid {
