@@ -78,7 +78,7 @@ function renderColorRound() {
       button.className = "color-tile";
       button.style.setProperty("--tile", color);
       button.setAttribute("aria-label", `${Math.floor(index / colorBoard.columns) + 1}행 ${index % colorBoard.columns + 1}열, 칸 ${index + 1}`);
-      button.addEventListener("click", () => answerColor(index));
+      button.addEventListener("click", event => answerColor(index, event));
       return button;
     }),
   );
@@ -103,7 +103,11 @@ function renderColorRound() {
     }),
   );
 }
-function answerColor(index) {
+function focusColor(target, event) {
+  target.focus({ preventScroll: true });
+  if (event.detail === 0) target.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
+}
+function answerColor(index, event) {
   if (colorAnswered) return;
   colorAnswered = true;
   $("color-mode").disabled = true;
@@ -136,14 +140,14 @@ function answerColor(index) {
     `${colorRound + 1}번: ${correct ? "정답" : "오답"}`,
   );
   $("color-next").disabled = false;
-  $("color-next").focus({ preventScroll: true });
+  focusColor($("color-next"), event);
 }
-$("color-next").addEventListener("click", () => {
+$("color-next").addEventListener("click", event => {
   if (!colorAnswered || colorFinalized) return;
   if (colorRound < 11) {
     colorRound++;
     renderColorRound();
-    $("color-grid").firstElementChild.focus({ preventScroll: true });
+    focusColor($("color-grid").firstElementChild, event);
     return;
   }
   const hits = colorResults.filter((r) => r.correct), count = hits.length,
@@ -157,9 +161,9 @@ $("color-next").addEventListener("click", () => {
     "12라운드 완료";
   $("color-next").disabled = true;
   $("session-color").textContent = `${count}/12`;
-  $("color-restart").focus({ preventScroll: true });
+  focusColor($("color-restart"), event);
 });
-function resetColor() {
+function resetColor(event) {
   colorRound = 0;
   colorResults = [];
   colorFinalized = false;
@@ -171,7 +175,7 @@ function resetColor() {
   $("session-color").textContent = "—";
   $("color-score").textContent = "0";
   renderColorRound();
-  $("color-grid").firstElementChild.focus({ preventScroll: true });
+  focusColor($("color-grid").firstElementChild, event);
 }
 $("color-restart").addEventListener("click", resetColor);
 $("color-mode").addEventListener("change", resetColor);

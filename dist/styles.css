@@ -255,6 +255,9 @@ h2 {
   aspect-ratio: 2;
   min-height: max(275px, calc(var(--columns, 4) * 52px + 40px));
 }
+.color-tile, #color-next, #color-restart {
+  scroll-margin-block: 12px;
+}
 .color-tile {
   position: relative;
   border: 0;

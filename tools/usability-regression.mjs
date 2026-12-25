@@ -25,4 +25,19 @@ export const checks = {
     assert.equal(await remove.count(), 0);
     assert.equal(await page.innerText("#completion-status"), completion);
   },
+  async I11(page) {
+    await page.setViewportSize({width:680, height:340});
+    const first = page.locator("#color-grid button").first();
+    await first.evaluate(e => e.scrollIntoView({block:"center"}));
+    const visibleFocus = locator => locator.evaluate(e => {
+      const r = e.getBoundingClientRect();
+      return document.activeElement === e && r.top >= 0 && r.bottom <= innerHeight;
+    });
+    await first.press("Enter");
+    const next = page.locator("#color-next");
+    assert(await visibleFocus(next), "Next button outside the viewport");
+    await next.press("Enter");
+    assert(await visibleFocus(first), "First tile outside the viewport");
+    assert.match(await page.innerText("#color-round"), /02/);
+  },
 };

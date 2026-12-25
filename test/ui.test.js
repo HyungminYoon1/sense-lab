@@ -32,6 +32,7 @@ class Element {
   get firstElementChild() { return this.children[0]; }
   contains(node) { return node === this || this.children.some((c) => c.contains(node)); }
   focus() { globalThis.document.activeElement = this; }
+  scrollIntoView(options) { this.scrollOptions = options; }
   getBoundingClientRect() { return { width: 640, height: 320 }; }
   getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
 }
@@ -128,6 +129,7 @@ window.localStorage = {
       const tiles = ids.get("color-grid").children;
       emit(tiles[oddColor()], "click");
       assert.equal(document.activeElement, ids.get("color-next"));
+      assert.equal(document.activeElement.scrollOptions.block, "nearest");
       click("color-next");
     }
     assert.equal(ids.get("color-grid").children.length, 36);
