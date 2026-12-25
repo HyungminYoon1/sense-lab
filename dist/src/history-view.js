@@ -4,7 +4,7 @@ import { MODES, RECORD_KEY, validateRecord, isComplete } from "./record-model.js
 import { createCompletionStore, COMPLETION_KEY } from "./completion.js";
 import { memoryProfile } from "./challenges.js";
 
-function confirmRemoval(message, remove) {
+function confirmRemoval(message, remove, action = "전체 삭제") {
   if (!window.HTMLDialogElement?.prototype.showModal) {
     if (window.confirm(message)) remove();
     return;
@@ -21,7 +21,7 @@ function confirmRemoval(message, remove) {
   cancel.onclick = () => dialog.close();
   const accept = document.createElement("button");
   accept.type = "button";
-  accept.textContent = "전체 삭제";
+  accept.textContent = action;
   accept.onclick = () => { dialog.close(); remove(); };
   dialog.append(question, cancel, accept);
   document.body.append(dialog);
@@ -86,9 +86,15 @@ export function setupHistory(provider=()=>window.localStorage) {
         details.append(title,list); remove.className="small-button outline"; remove.textContent="이 기록 삭제";
         remove.setAttribute("aria-label",`${labels[kind]} ${date} 기록 삭제`);
         remove.addEventListener("click",()=>{
-          const result=store.remove(kind,run.id,legacy);
-          if(!result.ok) {notice("기록을 삭제하지 못했습니다. 원본은 확인 없이 덮어쓰지 않습니다.");return;}
-          render(); notice("기록을 삭제했습니다. 체험 완료 표시는 유지됩니다."); $(kind+"-records-title").focus({preventScroll:true});
+          confirmRemoval(`${labels[kind]} · ${date} 기록을 삭제할까요? 체험 완료 표시는 유지됩니다.`,()=>{
+            if(JSON.stringify(data)!==JSON.stringify(store.read())){
+              render();notice("기록이 바뀌어 삭제를 취소했습니다.");return;
+            }
+            const result=store.remove(kind,run.id,legacy);
+            if(!result.ok){notice("기록을 삭제하지 못했습니다. 원본은 확인 없이 덮어쓰지 않습니다.");return;}
+            render();notice("기록을 삭제했습니다. 체험 완료 표시는 유지됩니다.");
+            $(kind+"-records-title").focus({preventScroll:true});
+          },"이 기록 삭제");
         });
         card.append(details,remove); return card;
       }));
