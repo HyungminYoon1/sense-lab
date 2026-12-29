@@ -161,7 +161,7 @@ $("color-next").addEventListener("click", event => {
     "12라운드 완료";
   $("color-next").disabled = true;
   $("session-color").textContent = `${count}/12`;
-  focusColor($("color-restart"), event);
+  focusColor($("color-result"), event);
 });
 function resetColor(event) {
   colorRound = 0;

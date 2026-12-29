@@ -2,6 +2,19 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async J14(page) {
+    for (let n=0;n<12;n++) {
+      await page.locator(".color-tile").first().press("Enter");
+      await page.locator("#color-next").press("Enter");
+    }
+    assert.equal(await page.evaluate(() => document.activeElement.id),"color-result");
+    await page.keyboard.press("Enter");
+    assert.ok(await page.isVisible("#color-result"));
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.id),"color-save");
+    await page.locator("#color-restart").press("Enter");
+    assert.ok(await page.isHidden("#color-result"));
+  },
   async H08(page) {
     for (let n = 0; n < 12; n++) {
       await page.click("#color-grid button");
