@@ -456,7 +456,7 @@ function renderMemory() {
     button.textContent = "";
     button.setAttribute("aria-label", `${Math.floor(cell / columns) + 1}행 ${cell % columns + 1}열`);
     button.disabled = memory.phase !== "recall";
-    button.addEventListener("click", () => answerMemory(cell));
+    button.addEventListener("click", event => answerMemory(cell, event));
     return button;
   }));
   $("memory-start").disabled = !["ready", "cancelled", "hit", "miss"].includes(memory.phase);
@@ -493,7 +493,7 @@ function startMemory() {
     $("memory-grid").firstElementChild.focus({ preventScroll: true });
   }, 500 + memory.sequence.length * (duration + gap)));
 }
-function answerMemory(cell) {
+function answerMemory(cell, event) {
   if (memory.phase !== "recall") return;
   const previous = memory.cursor;
   memory = memoryInput(memory, cell);
@@ -520,8 +520,10 @@ function answerMemory(cell) {
     $("memory-result").textContent = `${memoryResults.filter(Boolean).length}/8 순서 일치 · 최대 ${Math.max(0, ...memoryProfile(memoryMode).lengths.filter((_, i) => memoryResults[i]))}칸 · ${memoryProfile(memoryMode).label}`;
     savedHistory.offer("memory", memoryRecords, { mode: memoryMode, pace: Number($("memory-pace").value) });
     $("session-memory").textContent = `${memoryResults.filter(Boolean).length}/8`;
-    $("memory-restart").focus({ preventScroll: true });
-  } else $("memory-start").focus({ preventScroll: true });
+  }
+  const next = memory.phase === "complete" ? $("memory-restart") : $("memory-start");
+  next.focus({ preventScroll: true });
+  if (event.detail === 0) next.scrollIntoView({ block: "nearest", behavior: "instant" });
 }
 function cancelMemory() {
   clearMemoryClock();

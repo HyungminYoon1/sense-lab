@@ -2,6 +2,22 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async K12(page) {
+    await page.setViewportSize({width:390,height:844});
+    await page.click("[data-tab=memory]");
+    await page.click("#memory-start");
+    const tile=page.locator(".memory-tile").first();
+    await page.locator(".memory-tile:enabled").first().waitFor();
+    // Sequences do not repeat a square. This ends round 1 in at most two inputs.
+    await tile.press("Enter");
+    if(await tile.isEnabled()) await tile.press("Enter");
+    const next=page.locator("#memory-start");
+    assert.equal(await next.innerText(), "다음 순서 보기");
+    assert.ok(await next.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return document.activeElement===el && r.top>=-1 && r.bottom<=innerHeight+1;
+    }),"The focused next-round button must be visible");
+  },
   async J14(page) {
     for (let n=0;n<12;n++) {
       await page.locator(".color-tile").first().press("Enter");
