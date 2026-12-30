@@ -196,3 +196,11 @@
 - Rationale: no hidden network or persistence capability; ordinary browsers work without WebMCP.
 - Affected: src/app.js.
 - Review: distinguish runtime validation in a supported context from unsupported/unverified states.
+
+## 2026-12-31 · 여러 탭에서 갤러리 완료 기록 보존
+
+두 테스트 결과가 동시에 저장될 때 결과 ID만 확인하면 서로의 추가를 덮어쓸 수 있다. `dist/src/history-view.js`에서 상세 기록 추가와 삭제에 기존 상세 기록 키의 Web Lock을 쓴다. 상세 기록과 체험 완료 표시는 별도로 유지한다. 결과 두 개의 재접속, 삭제 취소, 상세 기록을 지운 뒤 완료 표시 유지를 확인한다.
+
+여러 앱이 같은 갤러리 요약을 동시에 고치면 다른 앱의 완료 수가 누락될 수 있다. 앱별 요약 키를 따로 두는 방법은 기존 갤러리와 호환되지 않는다. `dist/src/progress.js`와 `dist/src/history-view.js`에서 지원 브라우저의 공통 Web Lock으로 요약 갱신 순서를 맞춘다. 잠금 이름은 기존 요약 키 `web-lab-progress-v1`을 사용한다. 추가 데이터나 서버 요청은 없으며, 앱별 원본과 요약의 저장 성공 여부는 구분한다.
+
+잠금을 지원하지 않는 환경에서는 동시 변경이 충돌할 수 있다. 두 앱의 동시 완료와 한 앱의 초기화 뒤 다른 완료 수가 유지되는지 확인한다.

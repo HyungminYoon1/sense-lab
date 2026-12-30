@@ -1,4 +1,5 @@
 import { summarizeRun, HISTORY_KEY } from "./history.js";
+import { withProgressLock } from "./progress.js";
 import { createRecordStore } from "./record-store.js";
 import { MODES, RECORD_KEY, validateRecord, isComplete } from "./record-model.js";
 import { createCompletionStore, COMPLETION_KEY } from "./completion.js";
@@ -35,6 +36,15 @@ export function setupHistory(provider=()=>window.localStorage) {
   const $=id=>document.getElementById(id);
   const labels={color:"색감",reaction:"반응",hearing:"고주파 청취",pitch:"음높이",memory:"순서 기억",temporal:"시간 순서"};
   const notice=message=>{$("history-status").textContent=message;};
+  function withRecordLock(action) {
+    if (!globalThis.navigator?.locks?.request) return action();
+    return navigator.locks.request(RECORD_KEY, async () => {
+      const result = action();
+      // Let the browser publish this task's localStorage writes before the next tab reads.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return result;
+    }).catch(() => { notice("기록을 갱신하지 못했습니다. 다시 시도하세요."); });
+  }
   function condition(kind,run,legacy) {
     if(legacy) return kind==="memory"?`이전 방식 · ${run.pace} ms/칸`:"이전 기록";
     return kind==="memory"?`${memoryProfile(run.mode).label} · ${run.pace} ms/칸`:run.mode==="challenge"?"심화":"기본";
@@ -87,7 +97,7 @@ export function setupHistory(provider=()=>window.localStorage) {
         remove.setAttribute("aria-label",`${labels[kind]} ${date} 기록 삭제`);
         remove.addEventListener("click",()=>{
           remove.focus({preventScroll:true});
-          confirmRemoval(`${labels[kind]} · ${date} 기록을 삭제할까요? 체험 완료 표시는 유지됩니다.`,()=>{
+          confirmRemoval(`${labels[kind]} · ${date} 기록을 삭제할까요? 체험 완료 표시는 유지됩니다.`,()=>withRecordLock(()=>{
             if(JSON.stringify(data)!==JSON.stringify(store.read())){
               render();notice("기록이 바뀌어 삭제를 취소했습니다.");return;
             }
@@ -95,7 +105,7 @@ export function setupHistory(provider=()=>window.localStorage) {
             if(!result.ok){notice("기록을 삭제하지 못했습니다. 원본은 확인 없이 덮어쓰지 않습니다.");return;}
             render();notice("기록을 삭제했습니다. 체험 완료 표시는 유지됩니다.");
             $(kind+"-records-title").focus({preventScroll:true});
-          },"이 기록 삭제");
+          }),"이 기록 삭제");
         });
         card.append(details,remove); return card;
       }));
@@ -105,33 +115,40 @@ export function setupHistory(provider=()=>window.localStorage) {
   }
   for(const kind of MODES) $(kind+"-save").addEventListener("click",()=>{
     const run=pending.get(kind); if(!run) return;
-    const result=store.add(kind,run);
-    if(!result.ok) {$(kind+"-save-status").textContent="저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도하세요.";return;}
-    displayed.set(kind,run);
-    pending.delete(kind); $(kind+"-save").disabled=true; $(kind+"-save-status").textContent="이 브라우저에 저장했습니다."; render();
+    withRecordLock(()=>{
+      if(pending.get(kind)!==run)return;
+      const result=store.add(kind,run);
+      if(!result.ok) {$(kind+"-save-status").textContent="저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도하세요.";return;}
+      displayed.set(kind,run);
+      pending.delete(kind); $(kind+"-save").disabled=true; $(kind+"-save-status").textContent="이 브라우저에 저장했습니다."; render();
+    });
   });
-  const initial=store.read(), imported=completion.bootstrap(initial);
+  const updateCompletion=action=>withProgressLock(action,()=>notice("완료 표시를 갱신하지 못했습니다."));
   render();
-  if(!imported.ok || imported.synced===false) notice("완료 표시를 갱신하지 못했습니다. 테스트와 상세 기록 저장은 따로 사용할 수 있습니다.");
+  updateCompletion(()=>{
+    const imported=completion.bootstrap(store.read());
+    renderCompletion();
+    if(!imported.ok || imported.synced===false) notice("완료 표시를 갱신하지 못했습니다. 테스트와 상세 기록 저장은 따로 사용할 수 있습니다.");
+  });
   $("history-clear-all").addEventListener("click",()=>{
     $("history-clear-all").focus({preventScroll:true});
     const snapshot=store.read();
     const label=snapshot.ok&&snapshot.legacyOk?`상세 기록 ${savedCount(snapshot)}개`:"읽을 수 없는 기록을 포함한 상세 기록";
-    confirmRemoval(label+"를 모두 지울까요? 체험 완료 표시는 유지됩니다.",()=>{
+    confirmRemoval(label+"를 모두 지울까요? 체험 완료 표시는 유지됩니다.",()=>withRecordLock(()=>{
       if(JSON.stringify(snapshot)!==JSON.stringify(store.read())){render();notice("기록이 바뀌어 삭제를 취소했습니다.");return;}
       const result=store.clear(); render();
       notice(result.ok?"저장 기록을 삭제했습니다. 체험 완료 표시는 유지됩니다.":"일부 기록을 삭제하지 못했습니다. 다시 시도하세요.");
-    });
+    }));
   });
   $("completion-clear").addEventListener("click",()=>{
     $("completion-clear").focus({preventScroll:true});
     const snapshot=completion.read();
     const label=snapshot.ok?`체험 완료 표시 ${Object.keys(snapshot.value.tests).length}개`:"읽을 수 없는 완료 표시";
-    confirmRemoval(label+"를 초기화할까요? 상세 기록은 유지됩니다.",()=>{
+    confirmRemoval(label+"를 초기화할까요? 상세 기록은 유지됩니다.",()=>updateCompletion(()=>{
       if(JSON.stringify(snapshot)!==JSON.stringify(completion.read())){renderCompletion();notice("표시가 바뀌어 삭제를 취소했습니다.");return;}
       const result=completion.clear(); renderCompletion();
       notice(!result.ok?"완료 표시를 초기화하지 못했습니다.":result.synced?"완료 표시를 초기화했습니다. 저장 기록은 유지됩니다.":"완료 표시를 초기화했지만 WEB LAB 요약 갱신은 실패했습니다. 다시 시도하세요.");
-    });
+    }));
   });
   window.addEventListener("storage",event=>{if([HISTORY_KEY,RECORD_KEY,COMPLETION_KEY,null].includes(event.key)) render();});
   return {
@@ -144,8 +161,10 @@ export function setupHistory(provider=()=>window.localStorage) {
         $(kind+"-save").hidden=false; $(kind+"-save").disabled=false;
         $(kind+"-save-status").textContent="상세 결과는 아직 저장하지 않았습니다.";
         if(isComplete(kind,run)) {
-          const result=completion.mark(kind,run.completedAt); renderCompletion();
-          if(!result.ok || !result.synced) notice("테스트는 완료했습니다. 완료 표시를 저장하거나 WEB LAB에 반영하지 못했습니다.");
+          updateCompletion(()=>{
+            const result=completion.mark(kind,run.completedAt); renderCompletion();
+            if(!result.ok || !result.synced) notice("테스트는 완료했습니다. 완료 표시를 저장하거나 WEB LAB에 반영하지 못했습니다.");
+          });
         }
       } catch {notice("이번 결과를 기록 형식으로 확인하지 못했습니다. 화면의 결과는 확인할 수 있습니다.");}
     },

@@ -2,12 +2,32 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async U04(page) {
+    const other = await page.context().newPage();
+    try {
+      await other.goto(page.url());
+      const tabs = [page, other];
+      await Promise.all(tabs.map(async (tab, index) => {
+        for (let round = 0; round < 12; round++) {
+          await tab.locator("#color-grid button").nth(index).press("Enter");
+          await tab.locator("#color-next").press("Enter");
+        }
+      }));
+      for (const tab of tabs) await tab.focus("#color-save");
+      await Promise.all(tabs.map(tab => tab.keyboard.press("Enter")));
+      await page.locator("#color-saved .saved-run").nth(1).waitFor({state:"attached",timeout:3500});
+      await page.reload();
+      assert.equal(await page.locator("#color-saved .saved-run").count(), 2);
+    } finally { await other.close(); }
+  },
   async S02(page) {
     for (let round=0;round<12;round++) {
       await page.locator("#color-grid button").first().press("Enter");
       await page.locator("#color-next").press("Enter");
     }
     await page.click("#color-save");
+    await page.locator("#color-saved .saved-run").waitFor();
+    await page.locator("#completion-clear:enabled").waitFor();
     const snapshot=()=>page.evaluate(()=>JSON.stringify(localStorage));
     const saved=await snapshot();
     for(const selector of ["#color-saved .saved-run button","#history-clear-all","#completion-clear"]) {
