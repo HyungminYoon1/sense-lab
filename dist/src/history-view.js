@@ -86,6 +86,7 @@ export function setupHistory(provider=()=>window.localStorage) {
         details.append(title,list); remove.className="small-button outline"; remove.textContent="이 기록 삭제";
         remove.setAttribute("aria-label",`${labels[kind]} ${date} 기록 삭제`);
         remove.addEventListener("click",()=>{
+          remove.focus({preventScroll:true});
           confirmRemoval(`${labels[kind]} · ${date} 기록을 삭제할까요? 체험 완료 표시는 유지됩니다.`,()=>{
             if(JSON.stringify(data)!==JSON.stringify(store.read())){
               render();notice("기록이 바뀌어 삭제를 취소했습니다.");return;
@@ -113,6 +114,7 @@ export function setupHistory(provider=()=>window.localStorage) {
   render();
   if(!imported.ok || imported.synced===false) notice("완료 표시를 갱신하지 못했습니다. 테스트와 상세 기록 저장은 따로 사용할 수 있습니다.");
   $("history-clear-all").addEventListener("click",()=>{
+    $("history-clear-all").focus({preventScroll:true});
     const snapshot=store.read();
     const label=snapshot.ok&&snapshot.legacyOk?`상세 기록 ${savedCount(snapshot)}개`:"읽을 수 없는 기록을 포함한 상세 기록";
     confirmRemoval(label+"를 모두 지울까요? 체험 완료 표시는 유지됩니다.",()=>{
@@ -122,6 +124,7 @@ export function setupHistory(provider=()=>window.localStorage) {
     });
   });
   $("completion-clear").addEventListener("click",()=>{
+    $("completion-clear").focus({preventScroll:true});
     const snapshot=completion.read();
     const label=snapshot.ok?`체험 완료 표시 ${Object.keys(snapshot.value.tests).length}개`:"읽을 수 없는 완료 표시";
     confirmRemoval(label+"를 초기화할까요? 상세 기록은 유지됩니다.",()=>{
